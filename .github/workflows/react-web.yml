@@ -1,9 +1,10 @@
 name: React web checks
 on:
   push:
-    branches: [feat/react-interaction]
+    branches: [main, feat/react-interaction]
+    paths: ['web/**', '.github/workflows/react-web.yml']
   pull_request:
-    paths: ['web/**']
+    paths: ['web/**', '.github/workflows/react-web.yml']
 permissions:
   contents: read
 jobs:
