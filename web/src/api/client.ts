@@ -1,8 +1,17 @@
-import { ApiError, type ApiConfig, type EmiApi, type Entry, type Tag, type Week } from './types'
+import { ApiError, type ApiConfig, type EmiApi, type Entry, type Tag, type Week } from './types.ts'
 
 async function request<T>(cfg: ApiConfig, path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(cfg.baseUrl.replace(/\/$/, '') + path, {
+  if (!cfg.token.trim()) throw new ApiError(401, 'Missing token')
+  const base = new URL(cfg.baseUrl, window.location.origin)
+  if (base.origin !== window.location.origin && base.protocol !== 'https:' &&
+      !(base.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname))) {
+    throw new Error('请使用同源路径、HTTPS 地址或本机开发服务。')
+  }
+  const res = await fetch(base.href.replace(/\/$/, '') + path, {
     ...init,
+    redirect: 'error',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15000),
     headers: {
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
       Authorization: `Bearer ${cfg.token}`,

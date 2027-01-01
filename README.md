@@ -2,6 +2,14 @@
 
 面向大学生的端云协同情绪陪伴与安全守护系统，第二十届全国大学生软件创新大赛「AI+健康」赛题项目。
 
+## 当前前端任务
+
+前端同伴请在 [web/](web/README.md) 使用 React + TypeScript 完成交互逻辑与接口联调。本阶段暂停 Android SDK、Kotlin 和 APK 工作，暂不依赖手机或模拟器。原计划书中的移动端选型保留作后续参考。
+
+- 页面渲染放在 `App.tsx`，授权、打卡、周切换、删除与请求状态由 [useMood](web/src/useMood.ts) 管理。
+- 通过 [EmiApi](web/src/api/types.ts) 对接 [Spring Boot 六个业务接口](server/README.md)。先用演示数据走通流程，再用测试账号验证真实后端。
+- 合并前运行 `npm test`、`npm run build`，按 [Web 联调清单](web/README.md) 验收。请勿提交令牌或真实打卡内容。
+
 ## 仓库结构
 
 ```
@@ -56,15 +64,14 @@
 
 ## 技术栈（概要）
 
-- 客户端：Android 原生，Kotlin + Jetpack Compose（尚未开始）
-- Web 周报页：React 18 + Vite + TypeScript（基础版已实现，见 `web/`）
+- 当前客户端：React 18 + Vite + TypeScript（见 `web/`）
 - 服务端：Spring Boot 3.4.13（JDK 21）、Spring Security OAuth2 Resource Server（JWT）、Spring JDBC、Flyway
 - 数据：PostgreSQL 17 + pgvector 0.8（`vector(1024)`、HNSW、pg_trgm、行级安全 RLS）、Redis 7（规划中）
 - AI：国产大模型 API、流式 ASR / TTS、bge-m3 embedding（尚未接入）
 
 ## 服务端实现（`server/`，B05 第一版）
 
-已实现**情绪自评**相关接口，面向 Android 联调；尚未接入真实身份服务、聊天模型和生成式周报，仅使用合成数据。
+已实现**情绪自评**相关接口，面向 React 前端联调；尚未接入真实身份服务、聊天模型和生成式周报，仅使用合成数据。
 
 | 接口 | 说明 |
 |---|---|
@@ -109,12 +116,13 @@ React 18 + TypeScript + Vite，只对接现有情绪自评接口，移动端优�
 
 ```bash
 cd web
-npm install
+npm ci
+npm test
 npm run dev        # http://localhost:5173
 npm run build      # 类型检查 + 构建到 web/dist
 ```
 
-已用无头浏览器验证：授权 → 打卡 → 周报渲染 → 删除 → 撤销授权全流程通过，无控制台错误。尚未实现登录、对话、记忆、生成式周报与紧急联系人页。
+基础版此前已用无头浏览器验证：授权 → 打卡 → 周报渲染 → 删除 → 撤销授权全流程通过，无控制台错误。尚未实现登录、对话、记忆、生成式周报与紧急联系人页。
 
 ## 验证脚手架（`validation/`，B01–B04）
 
@@ -150,6 +158,6 @@ node validation/metrics.mjs survey survey.json
 
 - 2027-01-01：完成初赛文档（项目计划书、技术清单、职责清单）。
 - 2027-01-01：B01 数据库验证通过（含 10 万条向量实测）；B02/B03 工具就绪待真实数据。
-- 2027-01-01：B05 情绪自评 API（授权、打卡、周统计）与集成测试已合并，AI 辅助生成、待团队复核；Android 客户端尚未开始。
+- 2027-01-01：B05 情绪自评 API（授权、打卡、周统计）与集成测试已合并，AI 辅助生成、待团队复核；原生客户端暂缓。
 - 2027-01-01：`web/` 基础前端完成（React + Vite + TS）：授权、打卡、周报柱状图、记录列表与删除，支持本地演示与真实后端切换；`npm run build` 通过。
 - 未合并分支：`feat/field-validation`。

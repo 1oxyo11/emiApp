@@ -1,18 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { createApi } from './api/client'
 import { mockApi } from './api/mock'
-import {
-  ApiError,
-  describeError,
-  RATING_LABEL,
-  TAGS,
-  TAG_LABEL,
-  type EmiApi,
-  type Entry,
-  type Tag,
-  type Week,
-} from './api/types'
-import { addDays, formatDateTime, mondayOf, todayShanghai } from './dates'
+import { RATING_LABEL, TAGS, TAG_LABEL } from './api/types'
+import { formatDateTime } from './dates'
+import { useMood } from './useMood'
 
 type Mode = 'mock' | 'real'
 
@@ -27,12 +18,8 @@ const DEFAULT_CFG: Config = { mode: 'mock', baseUrl: '/api/v1', token: '' }
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 
 function loadConfig(): Config {
-  try {
-    const raw = localStorage.getItem(CFG_KEY)
-    if (raw) return { ...DEFAULT_CFG, ...(JSON.parse(raw) as Partial<Config>) }
-  } catch {
-    /* 忽略损坏配置 */
-  }
+  // Drop any token retained by earlier builds. Real credentials live only in memory.
+  try { localStorage.removeItem(CFG_KEY) } catch { /* storage may be disabled */ }
   return DEFAULT_CFG
 }
 
@@ -41,127 +28,28 @@ export default function App() {
   const [draft, setDraft] = useState<Config>(cfg)
   const [showSettings, setShowSettings] = useState(false)
 
-  const [weekStart, setWeekStart] = useState(() => mondayOf(todayShanghai()))
-  const [consented, setConsented] = useState<boolean | null>(null)
-  const [week, setWeek] = useState<Week | null>(null)
-  const [entries, setEntries] = useState<Entry[]>([])
-
-  const [rating, setRating] = useState<number | null>(null)
-  const [tags, setTags] = useState<Tag[]>([])
-  const [busy, setBusy] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-  const [toast, setToast] = useState('')
-
-  const api: EmiApi = useMemo(
-    () => (cfg.mode === 'mock' ? mockApi : createApi({ baseUrl: cfg.baseUrl, token: cfg.token })),
+  const api = useMemo(
+    () => (cfg.mode === 'mock' ? { ...mockApi } : createApi({ baseUrl: cfg.baseUrl, token: cfg.token })),
     [cfg],
   )
 
-  const thisMonday = mondayOf(todayShanghai())
-
-  const notify = useCallback((msg: string) => {
-    setToast(msg)
-    window.setTimeout(() => setToast((cur) => (cur === msg ? '' : cur)), 2200)
-  }, [])
-
-  const refresh = useCallback(async () => {
-    setLoading(true)
-    try {
-      const [w, list] = await Promise.all([
-        api.getWeekly(weekStart),
-        api.listCheckIns(weekStart, addDays(weekStart, 7)),
-      ])
-      setWeek(w)
-      setEntries(list)
-      setConsented(true)
-      setError('')
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        setConsented(false)
-        setWeek(null)
-        setEntries([])
-        setError('')
-      } else {
-        setError(describeError(err))
-      }
-    } finally {
-      setLoading(false)
-    }
-  }, [api, weekStart])
-
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
-
-  async function run(action: () => Promise<void>, okMsg?: string) {
-    setBusy(true)
-    try {
-      await action()
-      if (okMsg) notify(okMsg)
-      await refresh()
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        setConsented(false)
-        setError('')
-      } else {
-        setError(describeError(err))
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  function grant() {
-    void run(() => api.grantConsent(), '已开启情绪记录')
-  }
-
-  function revoke() {
-    void run(async () => {
-      await api.revokeConsent()
-      setWeek(null)
-      setEntries([])
-    }, '已撤销授权')
-  }
-
-  function submitCheckIn() {
-    if (rating === null || tags.length === 0) return
-    const r = rating
-    const t = [...tags]
-    void run(async () => {
-      const entry = await api.createCheckIn(r, t)
-      setRating(null)
-      setTags([])
-      notify(`已记录 · 能量 ${entry.energy}`)
-    })
-  }
-
-  function removeEntry(id: string) {
-    void run(() => api.deleteCheckIn(id), '已删除该条记录')
-  }
-
-  function toggleTag(tag: Tag) {
-    setTags((cur) => (cur.includes(tag) ? cur.filter((x) => x !== tag) : [...cur, tag]))
-  }
+  const {
+    weekStart, weekEnd, isCurrentWeek, consented, week, entries, rating, setRating,
+    tags, toggleTag, busy, loading, error, toast, changeWeek, refresh, grant, revoke,
+    submitCheckIn, removeEntry, resetSession,
+  } = useMood(api)
 
   function applyConfig() {
-    const next: Config = {
-      mode: draft.mode,
-      baseUrl: draft.baseUrl.trim() || '/api/v1',
-      token: draft.token.trim(),
+    if (busy) return
+    const next = draft.mode === 'mock' ? { ...DEFAULT_CFG } : {
+      ...draft, baseUrl: draft.baseUrl.trim() || '/api/v1',
+      token: draft.token.trim().replace(/^Bearer\s+/i, ''),
     }
-    localStorage.setItem(CFG_KEY, JSON.stringify(next))
+    resetSession()
+    setDraft(next)
     setCfg(next)
-    setConsented(null)
-    setWeek(null)
-    setEntries([])
-    setError('')
     setShowSettings(false)
-    notify(next.mode === 'mock' ? '已切换到本地演示模式' : '已切换到真实后端')
   }
-
-  const weekEnd = addDays(weekStart, 6)
-  const isCurrentWeek = weekStart === thisMonday
 
   return (
     <div className="page">
@@ -238,15 +126,15 @@ export default function App() {
                   rows={3}
                   spellCheck={false}
                 />
-                <span className="hint">仅保存在本机浏览器 localStorage，不会上传到其他位置。</span>
+                <span className="hint">令牌仅保存在页面内存中，刷新即清除。请核对服务地址。</span>
               </label>
             </>
           )}
           <div className="actions">
-            <button type="button" className="primary" onClick={applyConfig}>
+            <button type="button" className="primary" disabled={busy || (draft.mode === 'real' && !draft.token.trim())} onClick={applyConfig}>
               保存并应用
             </button>
-            <button type="button" className="ghost" onClick={() => setShowSettings(false)}>
+            <button type="button" className="ghost" onClick={() => { setDraft(cfg); setShowSettings(false) }}>
               取消
             </button>
           </div>
@@ -255,20 +143,20 @@ export default function App() {
 
       {error && (
         <div className="banner banner-error" role="alert">
-          {error}
+          {error} <button className="ghost" type="button" disabled={busy || loading} onClick={() => void refresh()}>重试读取</button>
         </div>
       )}
 
-      {consented === null && <div className="card muted-card">正在加载…</div>}
+      {consented === null && !error && <div className="card muted-card">正在加载…</div>}
 
       {consented === false && (
         <section className="card consent">
           <h2>开启情绪记录</h2>
           <p>
-            情绪打卡与周报只记录你主动填写的自评（评分与标签），用于生成个人情绪时间线。数据仅本人可见，可随时撤销授权；撤销后停止读取与新增，历史记录保留且仍可删除。
+            情绪打卡与周报只记录你主动填写的自评（评分与标签），用于生成个人情绪时间线。演示数据保存在当前浏览器，请勿填写真实隐私信息，可随时撤销授权；撤销后停止读取与新增，历史记录保留且仍可删除。
           </p>
           <p className="hint">本页只做自评统计，不提供诊断或治疗建议。</p>
-          <button type="button" className="primary" disabled={busy} onClick={grant}>
+          <button type="button" className="primary" disabled={busy || loading} onClick={grant}>
             {busy ? '处理中…' : '同意并开启'}
           </button>
         </section>
@@ -293,7 +181,7 @@ export default function App() {
                     role="radio"
                     aria-checked={active}
                     className={`rating-item ${active ? 'active' : ''}`}
-                    onClick={() => setRating(value)}
+                    disabled={busy || loading} onClick={() => setRating(value)}
                   >
                     <span className="rating-num">{value}</span>
                     <span className="rating-label">{label}</span>
@@ -311,7 +199,7 @@ export default function App() {
                     type="button"
                     aria-pressed={active}
                     className={`chip ${active ? 'active' : ''}`}
-                    onClick={() => toggleTag(tag)}
+                    disabled={busy || loading} onClick={() => toggleTag(tag)}
                   >
                     {TAG_LABEL[tag]}
                   </button>
@@ -323,7 +211,7 @@ export default function App() {
               <button
                 type="button"
                 className="primary"
-                disabled={busy || rating === null || tags.length === 0}
+                disabled={busy || loading || rating === null || tags.length === 0}
                 onClick={submitCheckIn}
               >
                 {busy ? '提交中…' : '记录一下'}
@@ -339,8 +227,8 @@ export default function App() {
                 <button
                   type="button"
                   className="icon-btn"
-                  aria-label="上一周"
-                  onClick={() => setWeekStart(addDays(weekStart, -7))}
+                  aria-label="上一周" disabled={busy || loading}
+                  onClick={() => changeWeek(-7)}
                 >
                   ‹
                 </button>
@@ -351,8 +239,8 @@ export default function App() {
                   type="button"
                   className="icon-btn"
                   aria-label="下一周"
-                  disabled={isCurrentWeek}
-                  onClick={() => setWeekStart(addDays(weekStart, 7))}
+                  disabled={busy || loading || isCurrentWeek}
+                  onClick={() => changeWeek(7)}
                 >
                   ›
                 </button>
@@ -363,11 +251,11 @@ export default function App() {
               <>
                 <div className="week-summary">
                   <span>
-                    本周记录 <strong>{week.count}</strong> 条
+                    {isCurrentWeek ? '本周记录' : '所选周记录'} <strong>{week.count}</strong> 条
                   </span>
                   <span className="hint">柱高 = 当日平均能量（0–100），空日显示 —</span>
                 </div>
-                <div className="bars" role="img" aria-label="本周每日平均能量柱状图">
+                <div className="bars" role="img" aria-label="所选周每日平均能量柱状图">
                   {week.days.map((day, i) => {
                     const value = day.meanEnergy
                     const pct = value === null ? 0 : Math.max(4, Math.round(value))
@@ -394,7 +282,7 @@ export default function App() {
 
           <section className="card">
             <div className="card-head">
-              <h2>本周记录</h2>
+              <h2>{isCurrentWeek ? '本周记录' : '所选周记录'}</h2>
               <span className="hint">{entries.length} 条</span>
             </div>
             {entries.length === 0 ? (
@@ -421,7 +309,7 @@ export default function App() {
                     <button
                       type="button"
                       className="danger-link"
-                      disabled={busy}
+                      disabled={busy || loading}
                       onClick={() => removeEntry(entry.id)}
                     >
                       删除
@@ -433,7 +321,7 @@ export default function App() {
           </section>
 
           <div className="footer-actions">
-            <button type="button" className="danger-ghost" disabled={busy} onClick={revoke}>
+            <button type="button" className="danger-ghost" disabled={busy || loading} onClick={revoke}>
               撤销情绪数据授权
             </button>
             <span className="hint">撤销后停止读取与新增，历史数据保留。</span>

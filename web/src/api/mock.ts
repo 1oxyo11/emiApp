@@ -1,5 +1,5 @@
-import { ApiError, type EmiApi, type Entry, type Tag, type Week } from './types'
-import { addDays, shanghaiDate } from '../dates'
+import { ApiError, type EmiApi, type Entry, type Tag, type Week } from './types.ts'
+import { addDays, mondayOf, shanghaiDate } from '../dates.ts'
 
 /**
  * 演示模式：不依赖后端与令牌，数据存 localStorage。
@@ -62,6 +62,7 @@ export const mockApi: EmiApi = {
   async listCheckIns(from: string, until: string) {
     const s = load()
     guard(s)
+    if (until <= from || until > addDays(from, 31)) throw new ApiError(400, "Bad Request")
     return s.entries
       .filter((e) => {
         const d = shanghaiDate(e.createdAt)
@@ -82,6 +83,7 @@ export const mockApi: EmiApi = {
   async getWeekly(start: string): Promise<Week> {
     const s = load()
     guard(s)
+    if (mondayOf(start) !== start) throw new ApiError(400, "Bad Request")
     const days = Array.from({ length: 7 }, (_, i) => {
       const date = addDays(start, i)
       const scores = s.entries.filter((e) => shanghaiDate(e.createdAt) === date).map((e) => e.energy)
