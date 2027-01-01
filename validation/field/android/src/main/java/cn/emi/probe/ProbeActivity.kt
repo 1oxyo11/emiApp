@@ -39,7 +39,11 @@ class ProbeActivity : Activity() {
             text = "轻舟 · 语音测量\n\n请说「今天学习有点累」"
         })
         hotspot = CheckBox(this).apply { text = "电脑已切换到手机热点（默认校园网）" }
-        live = CheckBox(this).apply { text = "真实模型（电脑端需显示 LIVE）" }
+        hotspot.isEnabled = false
+        live = CheckBox(this).apply {
+            text = "使用电脑模型（不勾选即手机离线演示）"
+            setOnCheckedChangeListener { _, enabled -> hotspot.isEnabled = enabled }
+        }
         start = Button(this).apply {
             text = "开始一次测量"
             isEnabled = false
@@ -83,7 +87,7 @@ class ProbeActivity : Activity() {
             }
             override fun onError(id: String) { clock.post { finishRun(id,"tts") } }
         })
-        status.text = "就绪。音频和识别文本不写入日志。"
+        status.text = "离线演示已就绪，回复为固定话术。音频和识别文本不写入日志。"
         start.isEnabled = true
     }
 
@@ -96,6 +100,8 @@ class ProbeActivity : Activity() {
         val id = UUID.randomUUID().toString()
         active = id
         start.isEnabled = false
+        live.isEnabled = false
+        hotspot.isEnabled = false
         val mode = if (live.isChecked) "live" else "demo"
         row = JSONObject().put("id",id).put("network",if (hotspot.isChecked) "hotspot" else "campus").put("mode",mode)
         origin = 0
@@ -114,6 +120,12 @@ class ProbeActivity : Activity() {
                         return
                     }
                     row.put("asr",now()-origin)
+                    if (mode=="demo") {
+                        status.text = "离线演示 · 正在播放固定回复"
+                        if (tts.speak("辛苦了，先歇一会儿吧。",TextToSpeech.QUEUE_FLUSH,null,id)!=TextToSpeech.SUCCESS)
+                            finishRun(id,"speak")
+                        return
+                    }
                     status.text = "识别成功，等待回复…"
                     Thread { request(id,mode) }.start()
                 }
@@ -178,10 +190,15 @@ class ProbeActivity : Activity() {
         if(failure!=null) row.put("reason",failure)
         status.text = try {
             log.appendText(row.toString()+"\n")
-            if (failure==null) "已记录。首字 "+row.getLong("token")+" ms，首音 "+row.getLong("audio")+" ms"
-            else "失败已记录："+failure
+            when {
+                failure!=null -> "失败已记录："+failure
+                row.getString("mode")=="demo" -> "离线演示 · 识别定稿 "+row.getLong("asr")+" ms，首段音频 "+row.getLong("audio")+" ms。未调用模型。"
+                else -> "已记录。首字 "+row.getLong("token")+" ms，首音 "+row.getLong("audio")+" ms"
+            }
         } catch (e: Exception) { "写入失败，请检查存储空间" }
         start.isEnabled=true
+        live.isEnabled=true
+        hotspot.isEnabled=live.isChecked
     }
 
     override fun onStop() {
