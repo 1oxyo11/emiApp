@@ -57,6 +57,19 @@ class MoodApiTest {
 
     @Test void calculations() { MoodChecks.main(new String[0]); }
 
+    @Test void invalidIdentityAndDateRanges() throws Exception {
+        mvc.perform(put(CONSENT).with(jwt().jwt(j -> j.subject("not-a-uuid"))))
+            .andExpect(status().isUnauthorized());
+        var user = actor();
+        mvc.perform(put(CONSENT).with(user)).andExpect(status().isNoContent());
+        mvc.perform(get(CHECKS+"?from=2027-01-01&until=2027-02-02").with(user))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get(CHECKS+"?from=2027-01-01&until=2027-01-01").with(user))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get(BASE+"/weekly?start=2027-01-01").with(user))
+            .andExpect(status().isBadRequest());
+    }
+
     @Test void checkInLifecycle() throws Exception {
         var a=actor();
         var b=actor();
