@@ -25,6 +25,14 @@
 │       │       ├── migration/V1__core.sql   九张表 + RLS + HNSW 迁移
 │       │       └── runtime-grants.sql       运行时受限角色授权
 │       └── test/java/cn/emi/             MoodApiTest / MoodChecks
+├── web/                                  前端（React 18 + TypeScript + Vite）
+│   ├── README.md                         运行方式、两种数据来源与接口对应
+│   ├── index.html / vite.config.ts / tsconfig.json / package.json
+│   └── src/
+│       ├── App.tsx                       授权、打卡、周报柱状图、记录列表、连接设置
+│       ├── api/                          types.ts（接口与错误）/ client.ts（真实后端）/ mock.ts（本地演示）
+│       ├── dates.ts                      Asia/Shanghai 日期与周一计算
+│       └── styles.css
 ├── validation/                           B01–B04 验证脚手架（Node + Docker）
 │   ├── README.md                         任务表、实测记录与复现步骤
 │   ├── compose.yaml                      pgvector 0.8.0-pg17 + Flyway 11.3.4
@@ -49,7 +57,7 @@
 ## 技术栈（概要）
 
 - 客户端：Android 原生，Kotlin + Jetpack Compose（尚未开始）
-- Web 周报页：React + Vite + TypeScript（尚未开始）
+- Web 周报页：React 18 + Vite + TypeScript（基础版已实现，见 `web/`）
 - 服务端：Spring Boot 3.4.13（JDK 21）、Spring Security OAuth2 Resource Server（JWT）、Spring JDBC、Flyway
 - 数据：PostgreSQL 17 + pgvector 0.8（`vector(1024)`、HNSW、pg_trgm、行级安全 RLS）、Redis 7（规划中）
 - AI：国产大模型 API、流式 ASR / TTS、bge-m3 embedding（尚未接入）
@@ -85,6 +93,29 @@ mvn -B -f server/pom.xml verify     # Testcontainers 启动临时 pgvector PG17�
 mvn -f server/pom.xml spring-boot:run
 ```
 
+## 前端实现（`web/`，基础版）
+
+React 18 + TypeScript + Vite，只对接现有情绪自评接口，移动端优先的单页布局。
+
+| 页面区域 | 功能 |
+|---|---|
+| 授权卡片 | 未授权时展示说明与「同意并开启」；已授权底部提供「撤销情绪数据授权」 |
+| 今日打卡 | 1–5 分评分 + 6 个情绪标签（可多选），提交后即时刷新 |
+| 情绪周报 | 周切换（不可看未来周）+ 7 日平均能量柱状图（空日显示 —）+ 本周记录数 |
+| 本周记录 | 按时间倒序展示能量、标签、时间，支持逐条删除 |
+| 连接设置 | 切换「本地演示 / 真实后端」，配置接口地址与 Bearer Token |
+
+两种数据来源共用同一套 `EmiApi` 接口：默认「本地演示」不依赖后端与令牌，数据存 `localStorage`，规则与服务端一致；切到「真实后端」后请求 `/api/v1`（开发与预览由 Vite 代理到 `127.0.0.1:8080`）。服务端尚无登录与令牌签发，真实模式需粘贴外部签发的 JWT。
+
+```bash
+cd web
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # 类型检查 + 构建到 web/dist
+```
+
+已用无头浏览器验证：授权 → 打卡 → 周报渲染 → 删除 → 撤销授权全流程通过，无控制台错误。尚未实现登录、对话、记忆、生成式周报与紧急联系人页。
+
 ## 验证脚手架（`validation/`，B01–B04）
 
 | 工具 | 用途 |
@@ -119,5 +150,6 @@ node validation/metrics.mjs survey survey.json
 
 - 2027-01-01：完成初赛文档（项目计划书、技术清单、职责清单）。
 - 2027-01-01：B01 数据库验证通过（含 10 万条向量实测）；B02/B03 工具就绪待真实数据。
-- 2027-01-01：B05 情绪自评 API（授权、打卡、周统计）与集成测试已合并，AI 辅助生成、待团队复核；Android 客户端与 Web 周报页尚未开始。
+- 2027-01-01：B05 情绪自评 API（授权、打卡、周统计）与集成测试已合并，AI 辅助生成、待团队复核；Android 客户端尚未开始。
+- 2027-01-01：`web/` 基础前端完成（React + Vite + TS）：授权、打卡、周报柱状图、记录列表与删除，支持本地演示与真实后端切换；`npm run build` 通过。
 - 未合并分支：`feat/field-validation`。
