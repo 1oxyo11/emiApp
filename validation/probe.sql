@@ -9,6 +9,11 @@ BEGIN
  IF EXISTS(SELECT FROM memories) THEN RAISE EXCEPTION 'missing context leaked rows'; END IF;
 END $$;
 SELECT set_config('app.user_id',md5('0')::uuid::text,true);
+-- HNSW path probe only. On small fixtures a user B-tree plus a sort can
+-- otherwise win. Keep the explicit plan assertion and reset at ROLLBACK.
+SET LOCAL enable_sort=off;
+SET LOCAL jit=off;
+SELECT 'HNSW path benchmark (planner settings local to this transaction)';
 EXPLAIN (COSTS OFF) SELECT id FROM memories WHERE user_id=md5('0')::uuid
  ORDER BY embedding <=> array_fill(1::real,ARRAY[1024])::vector LIMIT 5;
 DO $$
