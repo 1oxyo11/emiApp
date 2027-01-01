@@ -1,0 +1,32 @@
+name: Voice probe and survey
+on:
+  push:
+    branches: [feat/field-validation]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test validation/*.test.mjs validation/field/*.test.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle -p validation/field/android assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-probe-debug
+          path: validation/field/android/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - run: mvn -B -f server/pom.xml verify

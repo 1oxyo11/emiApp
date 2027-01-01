@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>轻舟 · 匿名需求调查</title>
+<style>
+body{margin:0;background:#eef5f4;color:#143835;font:16px/1.65 system-ui}main{max-width:630px;margin:auto;padding:22px}h1{font-size:28px;margin:0}header{border-top:5px solid #14776c;padding:14px 0}fieldset,aside{background:white;border:0;border-radius:14px;padding:16px;margin:14px 0}legend{float:left;width:100%;font-weight:700;margin-bottom:10px}label{display:block;padding:8px 4px;cursor:pointer}input{accent-color:#14776c}button{border:0;background:#11685e;border-radius:8px;color:white;padding:12px;font:inherit;cursor:pointer}button+button{background:#375569}small{color:#466961}output{display:block;margin:12px 0}
+</style>
+<main><header><small>轻舟 / 大学生使用偏好 · 约 1 分钟</small><h1>你希望怎样获得陪伴？</h1>
+仅用于参赛项目需求分析。自愿参加，可随时关闭。无需姓名、学号、联系方式或具体经历。只保留选项用于汇总，项目结束后由调研人员删除。请勿重复参加。</header>
+<form id="form"><div id="qs"></div>
+<label><input type="checkbox" required> 我同意匿名统计这些选项</label>
+<button>记录本份答卷</button></form>
+<aside><b>调研员操作区</b><output id="status" aria-live="polite"></output>
+<button id="save">导出匿名 CSV</button> <button id="clear">清空本页</button>
+<p>现场轮流填写。数据只在本页内存中，刷新会丢失。请在关闭前导出，仅保留最后一次完整导出。</p></aside></main>
+<script>
+const questions=[
+ ['need','最需要哪一种帮助？',{listen:'有人倾听',track:'了解情绪变化',exercise:'调节压力',support:'寻找现实支持'}],
+ ['mode','倾向哪种交流方式？',{text:'文字',voice:'语音',both:'都需要'}],
+ ['memory','对话内容应如何记忆？',{off:'不保存长期记忆',confirm:'每条经我确认',auto:'授权后自动记忆'}],
+ ['wearable','是否使用智能手表或手环？',{yes:'使用',no:'不使用'}]]
+const el=id=>document.getElementById(id), rows=[]
+for(const [key,title,opts] of questions){
+ const f=document.createElement('fieldset')
+ f.innerHTML='<legend>'+title+'</legend>'+Object.entries(opts).map(([v,label])=>'<label><input required type="radio" name="'+key+'" value="'+v+'"> '+label+'</label>').join('')
+ el('qs').append(f)
+}
+function update(){el('status').textContent='本页已记录 '+rows.length+' 份。';el('save').disabled=!rows.length}
+el('form').onsubmit=e=>{
+ e.preventDefault()
+ const data=new FormData(e.target)
+ rows.push([rows.length+1,true,...questions.map(([k])=>data.get(k))].join(','))
+ e.target.reset();update();window.scrollTo(0,0)
+}
+el('save').onclick=()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob(['id,consent,need,mode,memory,wearable\n'+rows.join('\n')],{type:'text/csv'}))
+ a.download='survey.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+el('clear').onclick=()=>{if(confirm('确定已导出并要清空本页答卷？')){rows.length=0;update()}}
+window.onbeforeunload=e=>{if(rows.length){e.preventDefault();e.returnValue=''}}
+update()
+</script></html>
