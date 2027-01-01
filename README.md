@@ -36,11 +36,13 @@
 ├── web/                                  前端（React 18 + TypeScript + Vite）
 │   ├── README.md                         运行方式、两种数据来源与接口对应
 │   ├── index.html / vite.config.ts / tsconfig.json / package.json
-│   └── src/
-│       ├── App.tsx                       授权、打卡、周报柱状图、记录列表、连接设置
-│       ├── api/                          types.ts（接口与错误）/ client.ts（真实后端）/ mock.ts（本地演示）
-│       ├── dates.ts                      Asia/Shanghai 日期与周一计算
-│       └── styles.css
+│   ├── src/
+│   │   ├── App.tsx                       渲染、输入与连接设置
+│   │   ├── useMood.ts                    加载、授权、打卡、切周、删除、撤权与失败重试
+│   │   ├── api/                          types.ts（接口与错误）/ client.ts（真实后端）/ mock.ts（本地演示）
+│   │   ├── dates.ts                      Asia/Shanghai 日期与周一计算
+│   │   └── styles.css
+│   └── tests/api.test.mjs                六个接口契约、错误处理、令牌与日历单元测试
 ├── validation/                           B01–B04 验证脚手架（Node + Docker）
 │   ├── README.md                         任务表、实测记录与复现步骤
 │   ├── compose.yaml                      pgvector 0.8.0-pg17 + Flyway 11.3.4
@@ -160,4 +162,5 @@ node validation/metrics.mjs survey survey.json
 - 2027-01-01：B01 数据库验证通过（含 10 万条向量实测）；B02/B03 工具就绪待真实数据。
 - 2027-01-01：B05 情绪自评 API（授权、打卡、周统计）与集成测试已合并，AI 辅助生成、待团队复核；原生客户端暂缓。
 - 2027-01-01：`web/` 基础前端完成（React + Vite + TS）：授权、打卡、周报柱状图、记录列表与删除，支持本地演示与真实后端切换；`npm run build` 通过。
+- 2027-01-01：合并 `feat/react-interaction`：交互层拆到 `useMood.ts`、补齐六个接口契约测试（`npm test` 5 项通过）、JWT 改为仅内存保存、新增 `react-web` 工作流（已扩展到 main 推送与 PR）。
 - 未合并分支：`feat/field-validation`。
