@@ -16,7 +16,7 @@
 
 在本目录运行以下命令，自动汇总已有文件到 private，数据不足也会注明。请保留原始文件的本地备份。
 
-    powershell -NoProfile -File .\collect.ps1 report
+    node summarize.mjs
 
 ## 2. 真实语音链路
 
@@ -28,10 +28,17 @@
 4. 校园网测试后，把电脑网络切换为手机热点，确认路由后再勾选热点，重复测试。建议每种网络至少 30 次，固定设备、距离、语速、音量和模型，记录机型、系统及网络条件。同一轮开始前在全新测试安装下运行，避免混入历史记录。
 5. 在第二个终端执行 export，从 debug 应用私有目录导出到 private/voice.jsonl 和 private/voice.md。导出会覆盖本地同名文件，请先备份之前批次。结束时 Ctrl+C 退出转发，必要时运行 stop，关闭 USB 调试。
 
-    powershell -NoProfile -File .\collect.ps1 demo
+    node device.mjs demo
     powershell -NoProfile -File .\collect.ps1 live
-    powershell -NoProfile -File .\collect.ps1 export
-    powershell -NoProfile -File .\collect.ps1 stop
+    node device.mjs export
+    node device.mjs stop
+
+如本机策略不允许 PowerShell 脚本，改在普通 PowerShell 窗口逐行执行以下命令。仅在当前终端保留密钥，最后一行在退出转发后执行。
+
+    $secret = Read-Host 'DashScope API key' -AsSecureString
+    $env:DASHSCOPE_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password
+    node device.mjs live
+    Remove-Item Env:DASHSCOPE_API_KEY
 
 各指标按同一设备单调时钟计算，从 onEndOfSpeech 到识别定稿、首个非空模型文本片段、首块合成音频、播放完成。首字目标 ≤1500 ms，整句目标 ≤3000 ms。首音 PCM 不保证已从扬声器发声；播放完成含播音时长。断句前的静音检测未计入，手机到电脑走 USB，云请求走电脑所选网络。成功样本使用最近秩 P50/P95；另列超限和失败，不以失败缺失的时延填零。此原型不代表完整移动端直连时延。
 
